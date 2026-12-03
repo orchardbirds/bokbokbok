@@ -39,3 +39,25 @@ def _class_weights(alpha: Any, num_class: int) -> np.ndarray:
     if weights.shape != (num_class,):
         raise ValueError(f"alpha must be a scalar or have one value per class ({num_class}), got shape {weights.shape}.")
     return weights
+
+
+def _multiclass_inputs(yhat: Any, dtrain: Any, name: str) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Validates multiclass margins and returns them with the integer class labels.
+
+    Args:
+        yhat: Margin predictions of shape (n_samples, n_classes)
+        dtrain: The XGBoost / LightGBM dataset
+        name: Name of the calling loss or metric, used in the error message
+
+    Returns:
+        yhat: Margins as a float64 array of shape (n_samples, n_classes)
+        y: Class labels as integers
+    """
+    yhat = np.asarray(yhat, dtype=np.float64)
+    if yhat.ndim != 2:
+        raise ValueError(
+            f"{name} expects predictions of shape (n_samples, n_classes); "
+            "use LightGBM >= 4 or XGBoost >= 2."
+        )
+    return yhat, dtrain.get_label().astype(int)

@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.special import log_softmax
 from bokbokbok.utils import clip_sigmoid
-from bokbokbok.utils.functions import _class_weights
+from bokbokbok.utils.functions import _class_weights, _multiclass_inputs
 
 from typing import Callable, Sequence, TYPE_CHECKING, Union
 
@@ -220,14 +220,8 @@ def MulticlassFocalLoss(
             grad: Multiclass Focal Loss gradient
             hess: Multiclass Focal Loss diagonal Hessian
         """
-        yhat = np.asarray(yhat, dtype=np.float64)
-        if yhat.ndim != 2:
-            raise ValueError(
-                "MulticlassFocalLoss expects predictions of shape (n_samples, n_classes); "
-                "use LightGBM >= 4 or XGBoost >= 2."
-            )
+        yhat, y = _multiclass_inputs(yhat, dtrain, "MulticlassFocalLoss")
         n, num_class = yhat.shape
-        y = dtrain.get_label().astype(int)
         rows = np.arange(n)
         is_target = np.zeros((n, num_class), dtype=bool)
         is_target[rows, y] = True
@@ -274,3 +268,72 @@ def MulticlassFocalLoss(
         return _components(yhat, dtrain, alpha=alpha, gamma=gamma)
 
     return multiclass_focal_loss
+
+
+def MulticlassWeightedCrossEntropyLoss(alpha: Union[float, Sequence[float]] = 1.0) -> Callable:
+    """
+    Calculates the multiclass (softmax) Weighted Cross-Entropy Loss, which applies a factor
+    alpha_c to the cost of an error on each true class c.
+
+    For a sample with true class c and softmax probability p_c, the loss is -alpha_c * log(p_c).
+
+    Use a per-class alpha to up-weight rare classes: a larger alpha_c puts more emphasis on class c.
+    With alpha = 1 this is regular softmax Cross Entropy. This is the same loss as MulticlassFocalLoss
+    with gamma = 0. For nonnegative alpha it is convex, so its Hessian is never negative.
+
+    Requires LightGBM >= 4 or XGBoost >= 2, which pass multiclass predictions as an array of
+    shape (n_samples, n_classes). Labels must be the class indices 0, ..., n_classes - 1.
+
+    Args:
+        alpha (float or sequence of floats): Scale applied to every class, or one scale per class.
+    """
+
+    def _components(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+        alpha: Union[float, Sequence[float]],
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Compute the multiclass weighted cross-entropy gradient and diagonal Hessian.
+
+        Args:
+            yhat (np.array): Margin predictions of shape (n_samples, n_classes)
+            dtrain: The XGBoost / LightGBM dataset
+            alpha (float or sequence of floats): Scale applied
+
+        Returns:
+            grad: Multiclass Weighted Cross-Entropy gradient
+            hess: Multiclass Weighted Cross-Entropy diagonal Hessian
+        """
+        yhat, y = _multiclass_inputs(yhat, dtrain, "MulticlassWeightedCrossEntropyLoss")
+        n, num_class = yhat.shape
+        alpha_c = _class_weights(alpha, num_class)[y][:, None]
+
+        p = np.exp(log_softmax(yhat, axis=1))
+        onehot = np.zeros((n, num_class))
+        onehot[np.arange(n), y] = 1.0
+
+        grad = alpha_c * (p - onehot)
+        hess = alpha_c * p * (1 - p)
+
+        return grad, hess
+
+    def multiclass_weighted_cross_entropy(
+            yhat: np.ndarray,
+            dtrain: "xgb.DMatrix",
+            alpha: Union[float, Sequence[float]] = alpha
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Calculate gradient and hessian for Multiclass Weighted Cross-Entropy,
+
+        Args:
+            yhat (np.array): Margin predictions of shape (n_samples, n_classes)
+            dtrain: The XGBoost / LightGBM dataset
+            alpha (float or sequence of floats): Scale applied
+
+        Returns:
+            grad: Multiclass Weighted Cross-Entropy gradient, shape (n_samples, n_classes)
+            hess: Multiclass Weighted Cross-Entropy diagonal Hessian, shape (n_samples, n_classes)
+        """
+        return _components(yhat, dtrain, alpha=alpha)
+
+    return multiclass_weighted_cross_entropy
