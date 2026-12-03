@@ -73,3 +73,34 @@ def RMSPEMetric(XGBoost: bool = False) -> Callable:
             return "RMSPE", float(np.sqrt(np.sum(elements) / len(y))), False
 
     return RMSPE
+
+
+def ExpectileMetric(tau: float = 0.5, XGBoost: bool = False) -> Callable:
+    """
+    Mean asymmetric squared error, to be used with ExpectileLoss.
+
+    The loss is tau * (y - prediction)**2 for underprediction and
+    (1 - tau) * (y - prediction)**2 for overprediction. At tau = 0.5 this is
+    half the mean squared error. Dataset sample weights are not applied automatically.
+
+    Args:
+        tau (float): Expectile level, strictly between 0 and 1.
+        XGBoost (Bool): Set to True for XGBoost and use maximize=False when training.
+    """
+    if not 0 < tau < 1:
+        raise ValueError("tau must be strictly between 0 and 1.")
+
+    def expectile_metric(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> Union[tuple[str, float], tuple[str, float, bool]]:
+        """Return the mean expectile loss, which should be minimised."""
+        residual = np.asarray(yhat, dtype=np.float64) - np.asarray(dtrain.get_label(), dtype=np.float64)
+        weight = np.where(residual <= 0, tau, 1 - tau)
+        score = float(np.mean(weight * residual**2))
+        name = f"Expectile_tau{tau}"
+        if XGBoost:
+            return name, score
+        return name, score, False
+
+    return expectile_metric
