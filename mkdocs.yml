@@ -7,6 +7,9 @@ site_author: Daniel Timbrell
 
 use_directory_urls: false
 
+watch:
+  - bokbokbok
+
 nav:
   - Home: index.md
   - Getting started:
@@ -38,8 +41,6 @@ plugins:
         python:
           options:
             show_root_toc_entry: false
-      watch:
-        - bokbokbok
   - search
   - mknotebooks:
       enable_default_jupyter_cell_styling: true
