@@ -136,10 +136,12 @@ def WeightedFocalLoss(alpha: float = 1.0, gamma: float = 2.0) -> Callable:
         yhat = clip_sigmoid(yhat)
 
         hess = (
-                alpha * y * yhat * np.power(1 - y,
-                                            gamma) * (gamma * (1 - yhat) * np.log(yhat) + 2 * gamma * (1 - yhat) -
-                                                      np.power(gamma, 2) * yhat * np.log(yhat) + 1 - yhat) +
-                (1 - y) * np.power(yhat, gamma + 1) * (1 - yhat) * (2 * gamma + gamma * (np.log(1 - yhat)) + 1)
+                alpha * y * yhat * np.power(1 - yhat, gamma) * (
+                    gamma * (1 - yhat) * np.log(yhat) + 2 * gamma * (1 - yhat) -
+                    np.power(gamma, 2) * yhat * np.log(yhat) + 1 - yhat) +
+                (1 - y) * np.power(yhat, gamma) * (1 - yhat) * (
+                    yhat * (2 * gamma + gamma * np.log(1 - yhat) + 1) -
+                    np.power(gamma, 2) * (1 - yhat) * np.log(1 - yhat))
                 )
 
         return hess

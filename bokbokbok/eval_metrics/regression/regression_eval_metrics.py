@@ -20,8 +20,7 @@ def LogCoshMetric(XGBoost: bool = False) -> Callable:
         XGBoost: bool = XGBoost
         ) -> Union[tuple[str, float], tuple[str, float, bool]]:
         """
-        Root Mean Squared Log Error.
-        All input labels are required to be greater than -1.
+        Log Cosh Error.
 
         yhat: Predictions
         dtrain: The XGBoost / LightGBM dataset
@@ -29,7 +28,9 @@ def LogCoshMetric(XGBoost: bool = False) -> Callable:
         """
 
         y = dtrain.get_label()
-        elements = np.log(np.cosh(yhat - y))
+        abs_error = np.abs(yhat - y)
+        # Overflow-free form of log(cosh(x)); np.cosh overflows for |x| > ~710
+        elements = abs_error + np.log1p(np.exp(-2 * abs_error)) - np.log(2)
         if XGBoost:
             return "LogCosh", float(np.sum(elements) / len(y))
         else:
@@ -54,8 +55,8 @@ def RMSPEMetric(XGBoost: bool = False) -> Callable:
         dtrain: "xgb.DMatrix", 
         XGBoost: bool = XGBoost) -> Union[tuple[str, float], tuple[str, float, bool]]:
         """
-        Root Mean Squared Log Error.
-        All input labels are required to be greater than -1.
+        Root Mean Squared Percentage Error.
+        All input labels are required to be non-zero.
 
         yhat: Predictions
         dtrain: The XGBoost / LightGBM dataset
@@ -63,6 +64,8 @@ def RMSPEMetric(XGBoost: bool = False) -> Callable:
         """
 
         y = dtrain.get_label()
+        if np.any(y == 0):
+            raise ValueError("RMSPE is undefined for zero labels.")
         elements = ((y - yhat) / y) ** 2
         if XGBoost:
             return "RMSPE", float(np.sqrt(np.sum(elements) / len(y)))

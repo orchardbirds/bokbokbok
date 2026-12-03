@@ -112,6 +112,7 @@ def WeightedFocalMetric(
 def F1_Score_Binary(
     XGBoost: bool = False,
     *args: Any, 
+    margin: bool = False,
     **kwargs: Any,
     ) -> Callable:
     """
@@ -122,6 +123,8 @@ def F1_Score_Binary(
         *args: The arguments to be fed into the scikit learn metric.
         XGBoost (Bool): Set to True if using XGBoost. We assume LightGBM as default use.
                         Note that you should also set `maximize=True` in the XGBoost train function
+        margin (Bool): Set to True if the predictions are raw margins rather than probabilities,
+                       e.g. when training with a custom objective such as WeightedCrossEntropyLoss.
 
     """
     def binary_f1_score(
@@ -141,7 +144,10 @@ def F1_Score_Binary(
             Name of the eval metric, Eval score, Bool to maximise function
         """
         y_true = data.get_label()
-        yhat = np.round(yhat)
+        if margin:
+            yhat = (yhat > 0).astype(int)
+        else:
+            yhat = np.round(yhat)
         if XGBoost:
             return "F1", f1_score(y_true, yhat, *args, **kwargs)
         else:

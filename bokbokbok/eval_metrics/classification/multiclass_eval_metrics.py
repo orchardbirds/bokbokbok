@@ -7,17 +7,13 @@ if TYPE_CHECKING:
 
 def QuadraticWeightedKappaMetric(XGBoost: bool = False) -> Callable:
     """
-    Calculates the Weighted Cross Entropy Metric by applying a weighting factor alpha, allowing one to
-    trade off recall and precision by up- or down-weighting the cost of a positive error relative to a
-    negative error.
-
-    A value alpha > 1 decreases the false negative count, hence increasing the recall.
-    Conversely, setting alpha < 1 decreases the false positive count and increases the precision. 
+    Calculates the [Quadratic Weighted Kappa](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html)
+    between the labels and the predicted classes, where the predicted class is the class
+    with the highest score.
 
     Args:
-        alpha (float): The scale to be applied.
         XGBoost (Bool): Set to True if using XGBoost. We assume LightGBM as default use.
-                        Note that you should also set `maximize=False` in the XGBoost train function
+                        Note that you should also set `maximize=True` in the XGBoost train function
 
     """
 
@@ -27,7 +23,7 @@ def QuadraticWeightedKappaMetric(XGBoost: bool = False) -> Callable:
         dtrain: "xgb.DMatrix", 
         XGBoost: bool = XGBoost) -> Union[tuple[str, float], tuple[str, float, bool]]:
         """
-        Weighted Cross Entropy Metric.
+        Quadratic Weighted Kappa Metric.
 
         Args:
             yhat: Predictions
@@ -39,12 +35,22 @@ def QuadraticWeightedKappaMetric(XGBoost: bool = False) -> Callable:
 
         """
         y = dtrain.get_label()
-        num_class = len(np.unique(dtrain.get_label()))
+        yhat = np.asarray(yhat)
 
-        if not XGBoost:
-            # LightGBM needs extra reshaping
-            yhat = yhat.reshape(num_class, len(y)).T
-        yhat = yhat.argmax(axis=1)
+        if yhat.ndim == 2:
+            # LightGBM >= 4 and XGBoost multi:softprob: shape (n_samples, n_classes)
+            yhat = yhat.argmax(axis=1)
+        elif yhat.size == len(y):
+            # Already class predictions, e.g. XGBoost multi:softmax
+            yhat = np.rint(yhat)
+        else:
+            # Flattened scores: XGBoost is row-major, older LightGBM is class-major
+            num_class = yhat.size // len(y)
+            if XGBoost:
+                yhat = yhat.reshape(len(y), num_class)
+            else:
+                yhat = yhat.reshape(num_class, len(y)).T
+            yhat = yhat.argmax(axis=1)
 
         qwk = cohen_kappa_score(y, yhat, weights="quadratic")
 
