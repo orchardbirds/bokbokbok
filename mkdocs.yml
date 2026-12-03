@@ -25,6 +25,7 @@ nav:
       - A Note About Gradients in Classification Problems: derivations/note.md
       - Weighted Cross Entropy: derivations/wce.md
       - Focal Loss: derivations/focal.md
+      - Multiclass Focal Loss: derivations/multiclass_focal.md
       - Log Cosh Error: derivations/log_cosh.md
   - Reference:
     - Evaluation Metrics:

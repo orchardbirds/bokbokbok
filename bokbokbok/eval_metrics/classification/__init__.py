@@ -9,6 +9,7 @@ from .binary_eval_metrics import (
 
 from .multiclass_eval_metrics import (
     QuadraticWeightedKappaMetric,
+    MulticlassFocalMetric,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "WeightedFocalMetric",
     "F1_Score_Binary",
     "QuadraticWeightedKappaMetric",
+    "MulticlassFocalMetric",
 ]
