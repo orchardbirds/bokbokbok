@@ -104,3 +104,49 @@ def ExpectileMetric(tau: float = 0.5, XGBoost: bool = False) -> Callable:
         return name, score, False
 
     return expectile_metric
+
+
+def LINEXMetric(a: float = 1.0, XGBoost: bool = False) -> Callable:
+    """
+    Mean linear-exponential loss, to be used with LINEXLoss.
+
+    For e = prediction - target the loss is exp(a * e) - a * e - 1.
+    Positive a penalises overprediction more heavily; negative a penalises
+    underprediction more heavily. Dataset sample weights are not applied automatically.
+
+    Args:
+        a (float): Finite, nonzero asymmetry parameter, matching the objective.
+        XGBoost (Bool): Set to True for XGBoost and use maximize=False when training.
+
+    Near-zero errors are evaluated without cancellation. Nonfinite calculations
+    raise ValueError rather than clipping; scale targets or reduce abs(a).
+    """
+    if not np.isscalar(a) or not np.isfinite(a) or a == 0:
+        raise ValueError("a must be a finite, nonzero scalar.")
+    a = np.float64(a)
+
+    def linex_metric(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> Union[tuple[str, float], tuple[str, float, bool]]:
+        """Return the mean LINEX loss, which should be minimised."""
+        with np.errstate(over="ignore", invalid="ignore"):
+            error = np.asarray(yhat, dtype=np.float64) - np.asarray(dtrain.get_label(), dtype=np.float64)
+            scaled_error = a * error
+            elements = np.expm1(scaled_error) - scaled_error
+            # expm1(t) - t still cancels for tiny t. This series has relative
+            # truncation error below 4e-19 for abs(t) < 1e-3.
+            small = np.abs(scaled_error) < 1e-3
+            t = scaled_error[small]
+            elements[small] = t * t * (0.5 + t * (1/6 + t * (1/24 + t * (1/120 + t/720))))
+            # Divide before summing so a finite mean need not have a finite sum.
+            score = float(np.sum(elements / elements.size))
+        if not (np.all(np.isfinite(scaled_error)) and
+                np.all(np.isfinite(elements)) and np.isfinite(score)):
+            raise ValueError("LINEX requires finite calculations; scale targets or reduce abs(a).")
+        name = f"LINEX_a{a}"
+        if XGBoost:
+            return name, score
+        return name, score, False
+
+    return linex_metric
