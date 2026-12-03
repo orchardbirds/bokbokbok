@@ -17,6 +17,7 @@ nav:
   - How To:
       - Use Weighted Cross Entropy: tutorials/weighted_cross_entropy.ipynb
       - Use Weighted Focal Loss: tutorials/focal_loss.ipynb
+      - Use Multiclass Focal Loss: tutorials/multiclass_focal_loss.ipynb
       - Use F1 Score: tutorials/F1_score.ipynb
       - Use Log Cosh Score: tutorials/log_cosh_loss.ipynb
       - Use Root Mean Squared Percentage Error: tutorials/RMSPE.ipynb
