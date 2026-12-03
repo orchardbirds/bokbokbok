@@ -108,6 +108,9 @@ def SPELoss() -> Callable:
             grad: SPE loss gradient
             hess: SPE loss Hessian
         """
+        if np.any(dtrain.get_label() == 0):
+            raise ValueError("Squared Percentage Error is undefined for zero labels.")
+
         grad = _gradient(yhat, dtrain)
 
         hess = _hessian(dtrain)

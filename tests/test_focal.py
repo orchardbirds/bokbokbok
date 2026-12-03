@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_absolute_error
@@ -120,3 +121,42 @@ def test_focal_wce_comparison():
     wfl_preds = clip_sigmoid(wfl_clf.predict(X_valid))
     wce_preds = clip_sigmoid(wce_clf.predict(X_valid))
     assert np.isclose(mean_absolute_error(wfl_preds, wce_preds), 0.0)
+
+
+class _Labels:
+    def __init__(self, y):
+        self.y = y
+
+    def get_label(self):
+        return self.y
+
+
+def _focal_loss(z, y, alpha, gamma):
+    p = 1 / (1 + np.exp(-z))
+    return (-alpha * y * np.log(p) * np.power(1 - p, gamma)
+            - (1 - y) * np.log(1 - p) * np.power(p, gamma))
+
+
+@pytest.mark.parametrize("y_value", [0.0, 1.0])
+@pytest.mark.parametrize("alpha,gamma", [(1.0, 0.0), (0.25, 0.5), (1.0, 1.0), (2.0, 2.0), (3.0, 5.0)])
+def test_focal_derivatives_match_finite_differences(y_value, alpha, gamma):
+    z = np.linspace(-6, 6, 41)
+    y = np.full_like(z, y_value)
+    h = 1e-5
+    objective = WeightedFocalLoss(alpha=alpha, gamma=gamma)
+
+    grad, hess = objective(z, _Labels(y))
+    num_grad = (_focal_loss(z + h, y, alpha, gamma) - _focal_loss(z - h, y, alpha, gamma)) / (2 * h)
+    num_hess = (objective(z + h, _Labels(y))[0] - objective(z - h, _Labels(y))[0]) / (2 * h)
+
+    assert np.allclose(grad, num_grad, rtol=1e-5, atol=1e-8)
+    assert np.allclose(hess, num_hess, rtol=1e-5, atol=1e-8)
+
+
+def test_focal_finite_on_saturated_float32_margins():
+    z = np.array([-40, -20, 20, 40], dtype=np.float32)
+    for y_value in (0.0, 1.0):
+        labels = _Labels(np.full(4, y_value, dtype=np.float32))
+        grad, hess = WeightedFocalLoss(alpha=2.0, gamma=2.0)(z, labels)
+        _, score, _ = WeightedFocalMetric(alpha=2.0, gamma=2.0)(z, labels)
+        assert np.all(np.isfinite(grad)) and np.all(np.isfinite(hess)) and np.isfinite(score)

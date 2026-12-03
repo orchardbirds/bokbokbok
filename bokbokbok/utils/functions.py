@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.special import expit
 
 from typing import Any
 
@@ -6,7 +7,7 @@ from typing import Any
 def clip_sigmoid(yhat: Any) -> np.ndarray:
     """
     Applies the sigmoid function and ensures that the values lie in the range
-    1e-15 < yhat < 1 - 1e-15.
+    1e-15 <= yhat <= 1 - 1e-15.
     We clip to avoid dividing by zero in the loss functions.
 
     Args:
@@ -15,7 +16,7 @@ def clip_sigmoid(yhat: Any) -> np.ndarray:
     Returns:
         yhat: The clipped probabilities
     """
-    yhat = 1. / (1. + np.exp(-yhat))
-    yhat[yhat >= 1] = 1 - 1e-15
-    yhat[yhat <= 0] = 1e-15
-    return yhat
+    # float64 is required: in float32 (XGBoost's margin dtype) 1 - 1e-15 rounds to 1.0,
+    # so the upper clip would not prevent log(1 - yhat) = -inf.
+    yhat = expit(np.asarray(yhat, dtype=np.float64))
+    return np.clip(yhat, 1e-15, 1 - 1e-15)
