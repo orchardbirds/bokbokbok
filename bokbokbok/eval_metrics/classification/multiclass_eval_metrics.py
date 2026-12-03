@@ -1,7 +1,7 @@
 from sklearn.metrics import cohen_kappa_score
 import numpy as np
 from scipy.special import log_softmax
-from bokbokbok.utils.functions import _class_weights
+from bokbokbok.utils.functions import _class_weights, _multiclass_inputs
 from typing import Callable, Sequence, TYPE_CHECKING, Union
 
 if TYPE_CHECKING:
@@ -103,13 +103,7 @@ def MulticlassFocalMetric(
             Name of the eval metric, Eval score, Bool to minimise function
 
         """
-        yhat = np.asarray(yhat, dtype=np.float64)
-        if yhat.ndim != 2:
-            raise ValueError(
-                "MulticlassFocalMetric expects predictions of shape (n_samples, n_classes); "
-                "use LightGBM >= 4 or XGBoost >= 2."
-            )
-        y = dtrain.get_label().astype(int)
+        yhat, y = _multiclass_inputs(yhat, dtrain, "MulticlassFocalMetric")
         rows = np.arange(len(y))
         log_pc = log_softmax(yhat, axis=1)[rows, y]
         alpha_c = _class_weights(alpha, yhat.shape[1])[y]
@@ -124,3 +118,52 @@ def MulticlassFocalMetric(
             return name, score, False
 
     return multiclass_focal_metric
+
+
+def MulticlassWeightedCrossEntropyMetric(
+    alpha: Union[float, Sequence[float]] = 1.0,
+    XGBoost: bool = False,
+    ) -> Callable:
+    """
+    Calculates the multiclass (softmax) Weighted Cross Entropy Metric, -alpha_c * log(p_c) averaged
+    over samples, to be used together with MulticlassWeightedCrossEntropyLoss.
+
+    Predictions are expected to be raw margins of shape (n_samples, n_classes), as passed when training
+    with a custom objective in LightGBM >= 4 or XGBoost >= 2.
+
+    Args:
+        alpha (float or sequence of floats): Scale applied to every class, or one scale per class.
+        XGBoost (Bool): Set to True if using XGBoost. We assume LightGBM as default use.
+                        Note that you should also set `maximize=False` in the XGBoost train function
+    """
+
+    def multiclass_weighted_cross_entropy_metric(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+        alpha: Union[float, Sequence[float]] = alpha,
+        XGBoost: bool = XGBoost) -> Union[tuple[str, float], tuple[str, float, bool]]:
+        """
+        Multiclass Weighted Cross Entropy Metric.
+
+        Args:
+            yhat: Margin predictions of shape (n_samples, n_classes)
+            dtrain: The XGBoost / LightGBM dataset
+            alpha (float or sequence of floats): Scale applied
+            XGBoost (Bool): If XGBoost is to be implemented
+
+        Returns:
+            Name of the eval metric, Eval score, Bool to minimise function
+
+        """
+        yhat, y = _multiclass_inputs(yhat, dtrain, "MulticlassWeightedCrossEntropyMetric")
+        log_pc = log_softmax(yhat, axis=1)[np.arange(len(y)), y]
+        alpha_c = _class_weights(alpha, yhat.shape[1])[y]
+
+        score = float(np.mean(-alpha_c * log_pc))
+
+        if XGBoost:
+            return "MulticlassWCE", score
+        else:
+            return "MulticlassWCE", score, False
+
+    return multiclass_weighted_cross_entropy_metric
