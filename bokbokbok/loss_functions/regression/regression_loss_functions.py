@@ -118,3 +118,36 @@ def SPELoss() -> Callable:
         return grad, hess
 
     return squared_percentage
+
+
+def ExpectileLoss(tau: float = 0.5) -> Callable:
+    """
+    Asymmetric squared error for expectile regression.
+
+    For residual r = y - prediction, the loss is tau * r**2 when r >= 0 and
+    (1 - tau) * r**2 otherwise. Higher tau penalises underprediction more heavily.
+    At tau = 0.5 this is half the squared error and targets the conditional mean,
+    not the median. Expectiles are not quantiles and remain sensitive to outliers.
+
+    Args:
+        tau (float): Expectile level, strictly between 0 and 1.
+
+    Dataset sample weights are not applied automatically.
+    """
+    if not 0 < tau < 1:
+        raise ValueError("tau must be strictly between 0 and 1.")
+
+    def expectile_loss(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the gradient and Hessian with respect to predictions.
+
+        At zero residual the gradient is zero. The second derivative does not
+        exist there unless tau = 0.5; we use the underprediction-side curvature.
+        """
+        residual = np.asarray(yhat, dtype=np.float64) - np.asarray(dtrain.get_label(), dtype=np.float64)
+        weight = np.where(residual <= 0, tau, 1 - tau)
+        return 2 * weight * residual, 2 * weight
+
+    return expectile_loss
