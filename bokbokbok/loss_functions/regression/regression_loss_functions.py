@@ -151,3 +151,41 @@ def ExpectileLoss(tau: float = 0.5) -> Callable:
         return 2 * weight * residual, 2 * weight
 
     return expectile_loss
+
+
+def LINEXLoss(a: float = 1.0) -> Callable:
+    """
+    Linear-exponential asymmetric regression loss: exp(a * e) - a * e - 1,
+    where e = prediction - target.
+
+    Positive a penalises overprediction exponentially and underprediction linearly;
+    negative a reverses the direction. Larger abs(a) increases the asymmetry at a
+    fixed error scale. Near zero error the loss is approximately a**2 * e**2 / 2.
+
+    Args:
+        a (float): Finite, nonzero asymmetry parameter.
+
+    Scale targets or reduce abs(a) to avoid exponential overflow. Nonfinite
+    calculations raise ValueError, without clipping. Hessians can underflow to zero
+    far into the linear tail. Dataset sample weights are not applied automatically.
+    """
+    if not np.isscalar(a) or not np.isfinite(a) or a == 0:
+        raise ValueError("a must be a finite, nonzero scalar.")
+    a = np.float64(a)
+
+    def linex_loss(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the exact LINEX gradient and Hessian in float64."""
+        with np.errstate(over="ignore", invalid="ignore"):
+            error = np.asarray(yhat, dtype=np.float64) - np.asarray(dtrain.get_label(), dtype=np.float64)
+            scaled_error = a * error
+            grad = a * np.expm1(scaled_error)
+            hess = a * (a * np.exp(scaled_error))
+        if not (np.all(np.isfinite(scaled_error)) and
+                np.all(np.isfinite(grad)) and np.all(np.isfinite(hess))):
+            raise ValueError("LINEX requires finite calculations; scale targets or reduce abs(a).")
+        return grad, hess
+
+    return linex_loss
