@@ -46,6 +46,7 @@ mkdocs-minify-plugin = "^0.8.0"
 mknotebooks = "^0.8.0"
 mkdocs-print-site-plugin = "^2.7.2"
 mkdocstrings = {extras = ["python"], version = "^0.29.1"}
+gitpython = ">=3.2.1"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
