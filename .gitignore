@@ -584,4 +584,5 @@ MigrationBackup/
 # End of https://www.toptal.com/developers/gitignore/api/r,macos,python,pycharm,windows,visualstudio,visualstudiocode,jupyternotebooks
 
 *.ipynb
+!docs/tutorials/*.ipynb
 *.pptx

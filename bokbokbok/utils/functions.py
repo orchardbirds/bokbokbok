@@ -20,3 +20,22 @@ def clip_sigmoid(yhat: Any) -> np.ndarray:
     # so the upper clip would not prevent log(1 - yhat) = -inf.
     yhat = expit(np.asarray(yhat, dtype=np.float64))
     return np.clip(yhat, 1e-15, 1 - 1e-15)
+
+
+def _class_weights(alpha: Any, num_class: int) -> np.ndarray:
+    """
+    Broadcasts a scalar or per-class alpha to one weight per class.
+
+    Args:
+        alpha: A single scale, or one scale per class
+        num_class: The number of classes
+
+    Returns:
+        weights: Array of shape (num_class,)
+    """
+    weights = np.asarray(alpha, dtype=np.float64)
+    if weights.ndim == 0:
+        return np.full(num_class, float(weights))
+    if weights.shape != (num_class,):
+        raise ValueError(f"alpha must be a scalar or have one value per class ({num_class}), got shape {weights.shape}.")
+    return weights
