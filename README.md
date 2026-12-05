@@ -21,6 +21,7 @@ Main features:
 - [Expectile Loss](https://orchardbirds.github.io/bokbokbok/tutorials/expectile_loss.html)
 - [LINEX (Linear-Exponential) Loss](https://orchardbirds.github.io/bokbokbok/tutorials/linex_loss.html)
 - [Root Mean Squared Percentage Error](https://orchardbirds.github.io/bokbokbok/tutorials/RMSPE.html)
+- [Squared Log Error (RMSLE)](https://orchardbirds.github.io/bokbokbok/tutorials/squared_log_error.html)
 - [F1 score](https://orchardbirds.github.io/bokbokbok/tutorials/F1_score.html)
 - [Quadratic Weighted Kappa](https://orchardbirds.github.io/bokbokbok/tutorials/quadratic_weighted_kappa.html)
 

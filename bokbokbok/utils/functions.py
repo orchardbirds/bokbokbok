@@ -61,3 +61,20 @@ def _multiclass_inputs(yhat: Any, dtrain: Any, name: str) -> tuple[np.ndarray, n
             "use LightGBM >= 4 or XGBoost >= 2."
         )
     return yhat, dtrain.get_label().astype(int)
+
+
+def _squared_log_inputs(yhat: Any, dtrain: Any) -> tuple[np.ndarray, np.ndarray]:
+    """Validate single-target squared-log inputs and guard the prediction domain.
+
+    Labels must be finite and nonnegative. Predictions must be finite and are
+    floored at -1 + 1e-6 in a new float64 array, without changing caller data.
+    """
+    prediction = np.asarray(yhat, dtype=np.float64)
+    y = np.asarray(dtrain.get_label(), dtype=np.float64)
+    if prediction.ndim != 1 or y.shape != prediction.shape or y.size == 0:
+        raise ValueError("Squared log error requires matching, nonempty 1-D predictions and labels.")
+    if not np.all(np.isfinite(y)) or np.any(y < 0):
+        raise ValueError("Squared log error requires finite, nonnegative labels.")
+    if not np.all(np.isfinite(prediction)):
+        raise ValueError("Squared log error requires finite predictions.")
+    return np.maximum(prediction, -1 + 1e-6), y

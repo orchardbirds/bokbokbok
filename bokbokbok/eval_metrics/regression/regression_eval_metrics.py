@@ -1,4 +1,5 @@
 import numpy as np
+from bokbokbok.utils.functions import _squared_log_inputs
 
 from typing import Callable, TYPE_CHECKING, Union
 
@@ -150,3 +151,33 @@ def LINEXMetric(a: float = 1.0, XGBoost: bool = False) -> Callable:
         return name, score, False
 
     return linex_metric
+
+
+def RMSLEMetric(XGBoost: bool = False) -> Callable:
+    """
+    Root Mean Squared Log Error, to be used with SLELoss.
+
+    Returns sqrt(mean((log1p(prediction) - log1p(target))**2)), without the
+    objective's factor of one half. Labels must be finite and nonnegative.
+    Predictions are on the original scale. Finite predictions below -1 + 1e-6
+    are floored there without mutating caller data, matching the objective.
+    Negative predictions above the floor retain their signed log1p values,
+    an extension of the usual nonnegative-prediction RMSLE.
+    Dataset sample weights are not applied automatically.
+
+    Args:
+        XGBoost (Bool): Set to True for XGBoost and use maximize=False when training.
+    """
+    def rmsle_metric(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> Union[tuple[str, float], tuple[str, float, bool]]:
+        """Return RMSLE, which should be minimised."""
+        prediction, y = _squared_log_inputs(yhat, dtrain)
+        difference = np.log1p(prediction) - np.log1p(y)
+        score = float(np.sqrt(np.mean(difference**2)))
+        if XGBoost:
+            return "RMSLE", score
+        return "RMSLE", score, False
+
+    return rmsle_metric

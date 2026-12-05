@@ -6,6 +6,7 @@ from .regression_eval_metrics import (
     RMSPEMetric,
     ExpectileMetric,
     LINEXMetric,
+    RMSLEMetric,
 )
 
 __all__ = [
@@ -13,4 +14,5 @@ __all__ = [
     "RMSPEMetric",
     "ExpectileMetric",
     "LINEXMetric",
+    "RMSLEMetric",
 ]
