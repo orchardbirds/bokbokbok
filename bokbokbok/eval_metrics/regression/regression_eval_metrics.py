@@ -1,5 +1,6 @@
 import numpy as np
-from bokbokbok.utils.functions import _squared_log_inputs
+from scipy.special import huber
+from bokbokbok.utils.functions import _huber_residual, _squared_log_inputs
 
 from typing import Callable, TYPE_CHECKING, Union
 
@@ -181,3 +182,42 @@ def RMSLEMetric(XGBoost: bool = False) -> Callable:
         return "RMSLE", score, False
 
     return rmsle_metric
+
+
+def HuberMetric(delta: float = 1.0, XGBoost: bool = False) -> Callable:
+    """
+    Mean Huber loss, to be used with HuberLoss at the same delta.
+
+    The per-sample loss is e**2 / 2 when abs(e) <= delta and
+    delta * (abs(e) - delta / 2) otherwise, for e = prediction - target.
+    This is ordinary Huber loss, not the smooth pseudo-Huber approximation.
+    Dataset sample weights are not applied automatically.
+
+    Args:
+        delta (float): Finite, positive transition threshold in target units.
+        XGBoost (Bool): Set to True for XGBoost and use maximize=False when training.
+
+    Inputs and residuals must be finite, matching, nonempty 1-D arrays.
+    Nonfinite losses raise ValueError with scaling advice instead of clipping.
+    """
+    if not np.isscalar(delta) or not np.isfinite(delta) or delta <= 0:
+        raise ValueError("delta must be a finite, positive scalar.")
+    delta = np.float64(delta)
+
+    def huber_metric(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> Union[tuple[str, float], tuple[str, float, bool]]:
+        """Return the arithmetic mean Huber loss, which should be minimised."""
+        residual = _huber_residual(yhat, dtrain)
+        with np.errstate(over="ignore", invalid="ignore"):
+            elements = huber(delta, residual)
+            score = float(np.sum(elements / elements.size))
+        if not (np.all(np.isfinite(elements)) and np.isfinite(score)):
+            raise ValueError("Huber loss overflows float64; scale targets or reduce delta.")
+        name = f"Huber_delta{delta}"
+        if XGBoost:
+            return name, score
+        return name, score, False
+
+    return huber_metric
