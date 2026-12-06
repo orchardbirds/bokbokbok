@@ -261,3 +261,41 @@ def HuberLoss(delta: float = 1.0, hessian_floor: float = 1.0) -> Callable:
         return grad, hess
 
     return huber_loss
+
+
+def PseudoHuberLoss(delta: float = 1.0) -> Callable:
+    """
+    Smooth robust regression loss: delta**2 * (sqrt(1 + (e / delta)**2) - 1),
+    where e = prediction - target.
+
+    The gradient tends to +/-delta in the tails. Unlike piecewise Huber loss,
+    the Hessian is smooth and mathematically positive at every finite residual.
+    Returns exact derivatives, without a Hessian floor or surrogate curvature.
+    Tail curvature can underflow to zero in float64; small learning rates,
+    regularisation, target scaling, and max_delta_step can help stabilise training.
+
+    Args:
+        delta (float): Finite, positive smoothing scale in target units.
+
+    Single-target inputs and residuals must be finite. Dataset sample weights
+    are not applied automatically.
+    """
+    if not np.isscalar(delta) or not np.isfinite(delta) or delta <= 0:
+        raise ValueError("delta must be a finite, positive scalar.")
+    delta = np.float64(delta)
+
+    def pseudo_huber_loss(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return exact Pseudo-Huber derivatives using ratios bounded by one."""
+        residual = _huber_residual(yhat, dtrain, "Pseudo-Huber")
+        absolute = np.abs(residual)
+        ratio = np.minimum(absolute, delta) / np.maximum(absolute, delta)
+        norm = np.hypot(1.0, ratio)
+        near = absolute <= delta
+        grad = np.where(near, residual / norm, np.sign(residual) * (delta / norm))
+        hess = np.where(near, 1 / norm, ratio / norm)**3
+        return grad, hess
+
+    return pseudo_huber_loss

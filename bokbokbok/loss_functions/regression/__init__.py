@@ -8,6 +8,7 @@ from .regression_loss_functions import (
     LINEXLoss,
     SLELoss,
     HuberLoss,
+    PseudoHuberLoss,
 )
 
 __all__ = [
@@ -17,4 +18,5 @@ __all__ = [
     "LINEXLoss",
     "SLELoss",
     "HuberLoss",
+    "PseudoHuberLoss",
 ]
