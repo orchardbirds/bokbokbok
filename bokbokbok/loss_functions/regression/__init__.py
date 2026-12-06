@@ -6,6 +6,7 @@ from .regression_loss_functions import (
     SPELoss,
     ExpectileLoss,
     LINEXLoss,
+    SLELoss,
 )
 
 __all__ = [
@@ -13,4 +14,5 @@ __all__ = [
     "SPELoss",
     "ExpectileLoss",
     "LINEXLoss",
+    "SLELoss",
 ]

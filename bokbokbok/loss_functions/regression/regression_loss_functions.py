@@ -1,4 +1,5 @@
 import numpy as np
+from bokbokbok.utils.functions import _squared_log_inputs
 
 from typing import Callable, TYPE_CHECKING
 
@@ -189,3 +190,33 @@ def LINEXLoss(a: float = 1.0) -> Callable:
         return grad, hess
 
     return linex_loss
+
+
+def SLELoss() -> Callable:
+    """
+    Squared Log Error: half of (log1p(prediction) - log1p(target))**2.
+
+    Use RMSLEMetric to monitor training. Labels must be finite and nonnegative,
+    including zero. Predictions are on the original target scale, not log margins.
+    Finite predictions below -1 + 1e-6 are floored there for log-domain safety,
+    without mutating caller data. Derivatives are evaluated at the guarded value,
+    not through the clipping operation.
+
+    The exact Hessian can be negative for large overpredictions and is returned
+    unchanged. Small learning rates and max_delta_step can help stabilise training.
+    Dataset sample weights are not applied automatically.
+    """
+    def squared_log_error(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the squared-log-error gradient and exact Hessian in float64."""
+        prediction, y = _squared_log_inputs(yhat, dtrain)
+        difference = np.log1p(prediction) - np.log1p(y)
+        inverse = 1 / (1 + prediction)
+        grad = difference * inverse
+        # Multiplying by the inverse twice avoids overflowing (1 + prediction)**2.
+        hess = (1 - difference) * inverse * inverse
+        return grad, hess
+
+    return squared_log_error

@@ -24,6 +24,7 @@ nav:
       - Use Expectile Loss: tutorials/expectile_loss.ipynb
       - Use LINEX Loss: tutorials/linex_loss.ipynb
       - Use Root Mean Squared Percentage Error: tutorials/RMSPE.ipynb
+      - Use Squared Log Error (RMSLE): tutorials/squared_log_error.ipynb
       - Use Quadratic Weighted Kappa: tutorials/quadratic_weighted_kappa.ipynb
   - Derivations:
       - A Note About Gradients in Classification Problems: derivations/note.md
@@ -34,6 +35,7 @@ nav:
       - Log Cosh Error: derivations/log_cosh.md
       - Expectile Loss: derivations/expectile.md
       - LINEX Loss: derivations/linex.md
+      - Squared Log Error: derivations/squared_log_error.md
   - Reference:
     - Evaluation Metrics:
       - bokbokbok.eval_metrics.binary_classification: reference/eval_metrics_binary.md
