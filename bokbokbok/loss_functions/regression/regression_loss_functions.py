@@ -1,5 +1,5 @@
 import numpy as np
-from bokbokbok.utils.functions import _squared_log_inputs
+from bokbokbok.utils.functions import _huber_residual, _squared_log_inputs
 
 from typing import Callable, TYPE_CHECKING
 
@@ -220,3 +220,44 @@ def SLELoss() -> Callable:
         return grad, hess
 
     return squared_log_error
+
+
+def HuberLoss(delta: float = 1.0, hessian_floor: float = 1.0) -> Callable:
+    """
+    Huber regression loss: quadratic near zero error and linear in the tails.
+
+    For e = prediction - target, the loss is e**2 / 2 when abs(e) <= delta
+    and delta * (abs(e) - delta / 2) otherwise. Its gradient is clipped to
+    [-delta, delta], reducing the influence of large target errors.
+
+    Args:
+        delta (float): Finite, positive transition threshold in target units.
+        hessian_floor (float): Finite, nonnegative lower bound on curvature.
+            The default 1.0 uses unit surrogate curvature, as LightGBM's built-in
+            Huber objective does, so tail samples still contribute to tree fitting.
+            Use 0.0 for the exact Hessian away from the transition points, but
+            zero-curvature tails can stall training. This changes only the
+            curvature supplied to the tree learner, not the loss or gradient.
+
+    At abs(e) = delta the second derivative is undefined; we use the quadratic
+    side's curvature of 1 before applying the floor. Single-target inputs and
+    residuals must be finite. Dataset sample weights are not applied automatically.
+    """
+    if not np.isscalar(delta) or not np.isfinite(delta) or delta <= 0:
+        raise ValueError("delta must be a finite, positive scalar.")
+    if not np.isscalar(hessian_floor) or not np.isfinite(hessian_floor) or hessian_floor < 0:
+        raise ValueError("hessian_floor must be a finite, nonnegative scalar.")
+    delta = np.float64(delta)
+    hessian_floor = np.float64(hessian_floor)
+
+    def huber_loss(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the exact Huber gradient and optionally floored curvature."""
+        residual = _huber_residual(yhat, dtrain)
+        grad = np.clip(residual, -delta, delta)
+        hess = np.maximum((np.abs(residual) <= delta).astype(np.float64), hessian_floor)
+        return grad, hess
+
+    return huber_loss

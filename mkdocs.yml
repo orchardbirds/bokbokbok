@@ -21,6 +21,7 @@ nav:
       - Use Multiclass Weighted Cross Entropy: tutorials/multiclass_weighted_cross_entropy.ipynb
       - Use F1 Score: tutorials/F1_score.ipynb
       - Use Log Cosh Score: tutorials/log_cosh_loss.ipynb
+      - Use Huber Loss: tutorials/huber_loss.ipynb
       - Use Expectile Loss: tutorials/expectile_loss.ipynb
       - Use LINEX Loss: tutorials/linex_loss.ipynb
       - Use Root Mean Squared Percentage Error: tutorials/RMSPE.ipynb
@@ -33,6 +34,7 @@ nav:
       - Multiclass Focal Loss: derivations/multiclass_focal.md
       - Multiclass Weighted Cross Entropy: derivations/multiclass_wce.md
       - Log Cosh Error: derivations/log_cosh.md
+      - Huber Loss: derivations/huber.md
       - Expectile Loss: derivations/expectile.md
       - LINEX Loss: derivations/linex.md
       - Squared Log Error: derivations/squared_log_error.md
