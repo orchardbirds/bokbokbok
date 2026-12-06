@@ -80,16 +80,16 @@ def _squared_log_inputs(yhat: Any, dtrain: Any) -> tuple[np.ndarray, np.ndarray]
     return np.maximum(prediction, -1 + 1e-6), y
 
 
-def _huber_residual(yhat: Any, dtrain: Any) -> np.ndarray:
-    """Return finite float64 residuals for matching, nonempty 1-D Huber inputs."""
+def _huber_residual(yhat: Any, dtrain: Any, name: str = "Huber") -> np.ndarray:
+    """Return finite float64 residuals for 1-D Huber-family inputs."""
     prediction = np.asarray(yhat, dtype=np.float64)
     y = np.asarray(dtrain.get_label(), dtype=np.float64)
     if prediction.ndim != 1 or y.shape != prediction.shape or y.size == 0:
-        raise ValueError("Huber requires matching, nonempty 1-D predictions and labels.")
+        raise ValueError(f"{name} requires matching, nonempty 1-D predictions and labels.")
     if not (np.all(np.isfinite(prediction)) and np.all(np.isfinite(y))):
-        raise ValueError("Huber requires finite predictions and labels.")
+        raise ValueError(f"{name} requires finite predictions and labels.")
     with np.errstate(over="ignore", invalid="ignore"):
         residual = prediction - y
     if not np.all(np.isfinite(residual)):
-        raise ValueError("Huber residuals overflow float64; scale predictions and labels.")
+        raise ValueError(f"{name} residuals overflow float64; scale predictions and labels.")
     return residual

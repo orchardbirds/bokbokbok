@@ -221,3 +221,49 @@ def HuberMetric(delta: float = 1.0, XGBoost: bool = False) -> Callable:
         return name, score, False
 
     return huber_metric
+
+
+def PseudoHuberMetric(delta: float = 1.0, XGBoost: bool = False) -> Callable:
+    """
+    Mean Pseudo-Huber loss, to be used with PseudoHuberLoss at the same delta.
+
+    Reports the mean of delta**2 * (sqrt(1 + (e / delta)**2) - 1), without a
+    square root or further normalisation. Rationalised calculations avoid
+    cancellation near zero and unnecessary overflow in the tails.
+
+    Args:
+        delta (float): Finite, positive smoothing scale in target units.
+        XGBoost (Bool): Set to True for XGBoost and use maximize=False when training.
+
+    Inputs and residuals must be finite, matching, nonempty 1-D arrays.
+    Nonrepresentable per-sample losses raise ValueError rather than clipping.
+    Dataset sample weights are not applied automatically.
+    """
+    if not np.isscalar(delta) or not np.isfinite(delta) or delta <= 0:
+        raise ValueError("delta must be a finite, positive scalar.")
+    delta = np.float64(delta)
+
+    def pseudo_huber_metric(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> Union[tuple[str, float], tuple[str, float, bool]]:
+        """Return the arithmetic mean Pseudo-Huber loss."""
+        residual = _huber_residual(yhat, dtrain, "Pseudo-Huber")
+        absolute = np.abs(residual)
+        ratio = np.minimum(absolute, delta) / np.maximum(absolute, delta)
+        norm = np.hypot(1.0, ratio)
+        near = absolute <= delta
+        elements = np.empty_like(residual)
+        with np.errstate(over="ignore", invalid="ignore"):
+            # Rationalise sqrt(1 + t**2) - 1 and multiply only after division.
+            elements[near] = absolute[near] * (absolute[near] / (norm[near] + 1))
+            elements[~near] = delta * (absolute[~near] / (norm[~near] + ratio[~near]))
+            score = float(np.sum(elements / elements.size))
+        if not (np.all(np.isfinite(elements)) and np.isfinite(score)):
+            raise ValueError("Pseudo-Huber loss overflows float64; scale targets or reduce delta.")
+        name = f"PseudoHuber_delta{delta}"
+        if XGBoost:
+            return name, score
+        return name, score, False
+
+    return pseudo_huber_metric

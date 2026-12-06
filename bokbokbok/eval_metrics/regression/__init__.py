@@ -8,6 +8,7 @@ from .regression_eval_metrics import (
     LINEXMetric,
     RMSLEMetric,
     HuberMetric,
+    PseudoHuberMetric,
 )
 
 __all__ = [
@@ -17,4 +18,5 @@ __all__ = [
     "LINEXMetric",
     "RMSLEMetric",
     "HuberMetric",
+    "PseudoHuberMetric",
 ]

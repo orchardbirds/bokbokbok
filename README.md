@@ -19,6 +19,7 @@ Main features:
 - [Multiclass Weighted Cross Entropy](https://orchardbirds.github.io/bokbokbok/tutorials/multiclass_weighted_cross_entropy.html)
 - [Log Cosh Loss](https://orchardbirds.github.io/bokbokbok/tutorials/log_cosh_loss.html)
 - [Huber Loss](https://orchardbirds.github.io/bokbokbok/tutorials/huber_loss.html)
+- [Pseudo-Huber Loss](https://orchardbirds.github.io/bokbokbok/tutorials/pseudo_huber_loss.html)
 - [Expectile Loss](https://orchardbirds.github.io/bokbokbok/tutorials/expectile_loss.html)
 - [LINEX (Linear-Exponential) Loss](https://orchardbirds.github.io/bokbokbok/tutorials/linex_loss.html)
 - [Root Mean Squared Percentage Error](https://orchardbirds.github.io/bokbokbok/tutorials/RMSPE.html)
