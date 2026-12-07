@@ -360,3 +360,61 @@ def FairMetric(c: float = 1.0, XGBoost: bool = False) -> Callable:
         return name, score, False
 
     return fair_metric
+
+
+def AsymmetricHuberMetric(
+    tau: float = 0.5, delta: float = 1.0, XGBoost: bool = False,
+) -> Callable:
+    """
+    Mean asymmetric Huber loss, matching AsymmetricHuberLoss at the same tau/delta.
+
+    Multiplies ordinary Huber loss by 2*tau for underprediction and 2*(1-tau)
+    for overprediction. At tau=0.5 this is ordinary mean Huber loss. No square
+    root or further normalisation is applied. The objective's curvature floor
+    does not change this metric.
+
+    Args:
+        tau (float): Finite asymmetry level, strictly between 0 and 1.
+        delta (float): Finite, positive transition threshold in target units.
+        XGBoost (Bool): Set to True for XGBoost and use maximize=False when training.
+
+    Inputs and residuals must be finite, matching, nonempty 1-D arrays.
+    Stable multiplication preserves representable weighted losses even when
+    the unweighted loss overflows. Nonrepresentable per-sample losses raise
+    ValueError rather than clipping. Dataset weights are not applied automatically.
+    """
+    if not np.isscalar(tau) or not np.isfinite(tau) or not 0 < tau < 1:
+        raise ValueError("tau must be a finite scalar strictly between 0 and 1.")
+    if not np.isscalar(delta) or not np.isfinite(delta) or delta <= 0:
+        raise ValueError("delta must be a finite, positive scalar.")
+    tau = np.float64(tau)
+    delta = np.float64(delta)
+
+    def asymmetric_huber_metric(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> Union[tuple[str, float], tuple[str, float, bool]]:
+        """Return arithmetic mean asymmetric Huber loss, which is minimised."""
+        residual = _regression_residual(yhat, dtrain, "Asymmetric Huber")
+        absolute = np.abs(residual)
+        weight = np.where(residual <= 0, tau, 1 - tau)
+        near = absolute <= delta
+        elements = np.empty_like(residual)
+        tail = absolute[~near] - delta / 2
+        smaller = np.minimum(delta, tail)
+        larger = np.maximum(delta, tail)
+        factor = 2 * weight[~near]
+        with np.errstate(over="ignore", invalid="ignore"):
+            elements[near] = absolute[near] * (weight[near] * absolute[near])
+            # Shrink the larger factor first, or grow the smaller factor first.
+            elements[~near] = np.where(factor <= 1, (factor * larger) * smaller,
+                                       (factor * smaller) * larger)
+            score = float(np.sum(elements / elements.size))
+        if not (np.all(np.isfinite(elements)) and np.isfinite(score)):
+            raise ValueError("Asymmetric Huber loss overflows float64; scale targets or reduce delta.")
+        name = f"AsymmetricHuber_tau{tau}_delta{delta}"
+        if XGBoost:
+            return name, score
+        return name, score, False
+
+    return asymmetric_huber_metric

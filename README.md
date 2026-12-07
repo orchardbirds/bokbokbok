@@ -21,6 +21,7 @@ Main features:
 - [Huber Loss](https://orchardbirds.github.io/bokbokbok/tutorials/huber_loss.html)
 - [Pseudo-Huber Loss](https://orchardbirds.github.io/bokbokbok/tutorials/pseudo_huber_loss.html)
 - [Fair Loss](https://orchardbirds.github.io/bokbokbok/tutorials/fair_loss.html)
+- [Asymmetric Huber Loss](https://orchardbirds.github.io/bokbokbok/tutorials/asymmetric_huber_loss.html)
 - [Expectile Loss](https://orchardbirds.github.io/bokbokbok/tutorials/expectile_loss.html)
 - [Quantile (Pinball) Loss](https://orchardbirds.github.io/bokbokbok/tutorials/quantile_loss.html)
 - [LINEX (Linear-Exponential) Loss](https://orchardbirds.github.io/bokbokbok/tutorials/linex_loss.html)
