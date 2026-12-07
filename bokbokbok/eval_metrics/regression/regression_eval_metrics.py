@@ -305,3 +305,58 @@ def QuantileMetric(alpha: float = 0.5, XGBoost: bool = False) -> Callable:
         return name, score, False
 
     return quantile_metric
+
+
+def FairMetric(c: float = 1.0, XGBoost: bool = False) -> Callable:
+    """
+    Mean Fair loss, to be used with FairLoss at the same c.
+
+    Reports the mean of c**2 * (abs(e) / c - log1p(abs(e) / c)), without a
+    square root or further normalisation. Stable evaluation avoids cancellation
+    near zero and unnecessary overflow in intermediate calculations.
+
+    Args:
+        c (float): Finite, positive robustness scale in target units.
+        XGBoost (Bool): Set to True for XGBoost and use maximize=False when training.
+
+    Inputs and residuals must be finite, matching, nonempty 1-D arrays.
+    Nonrepresentable per-sample losses raise ValueError rather than clipping.
+    Dataset sample weights are not applied automatically.
+    """
+    if not np.isscalar(c) or not np.isfinite(c) or c <= 0:
+        raise ValueError("c must be a finite, positive scalar.")
+    c = np.float64(c)
+    coefficients = [(-1.0)**k / (k + 2) for k in range(17)]
+
+    def fair_metric(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> Union[tuple[str, float], tuple[str, float, bool]]:
+        """Return the arithmetic mean Fair loss, which should be minimised."""
+        residual = _regression_residual(yhat, dtrain, "Fair")
+        absolute = np.abs(residual)
+        near = absolute <= c
+        t = absolute[near] / c
+        factor = np.empty_like(t)
+        small = t <= 0.125
+        # (t - log1p(t)) / t**2, with relative truncation error < 6e-17.
+        factor[small] = np.polynomial.polynomial.polyval(t[small], coefficients)
+        factor[~small] = (t[~small] - np.log1p(t[~small])) / t[~small]**2
+        r = c / absolute[~near]
+        correction = np.zeros_like(r)
+        nonzero = r > 0
+        # log1p(1/r) = log1p(r) - log(r), without overflowing the inverse.
+        correction[nonzero] = r[nonzero] * (np.log1p(r[nonzero]) - np.log(r[nonzero]))
+        elements = np.empty_like(residual)
+        with np.errstate(over="ignore", invalid="ignore"):
+            elements[near] = absolute[near] * (absolute[near] * factor)
+            elements[~near] = c * (absolute[~near] * (1 - correction))
+            score = float(np.sum(elements / elements.size))
+        if not (np.all(np.isfinite(elements)) and np.isfinite(score)):
+            raise ValueError("Fair loss overflows float64; scale targets or reduce c.")
+        name = f"Fair_c{c}"
+        if XGBoost:
+            return name, score
+        return name, score, False
+
+    return fair_metric
