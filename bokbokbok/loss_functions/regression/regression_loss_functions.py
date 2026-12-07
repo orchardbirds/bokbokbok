@@ -375,3 +375,53 @@ def FairLoss(c: float = 1.0) -> Callable:
         return grad, hess
 
     return fair_loss
+
+
+def AsymmetricHuberLoss(
+    tau: float = 0.5, delta: float = 1.0, hessian_floor: float = 1.0,
+) -> Callable:
+    """
+    Asymmetrically weighted Huber regression loss.
+
+    For e = prediction - target, multiply ordinary Huber loss by 2*tau for
+    underprediction and 2*(1-tau) for overprediction. At tau=0.5 this is exactly
+    ordinary Huber, not half Huber. Larger tau penalises underprediction more.
+    In the quadratic region this equals ExpectileLoss at the same tau.
+    Finite delta does not generally target a specified quantile or expectile.
+
+    Args:
+        tau (float): Finite asymmetry level, strictly between 0 and 1.
+        delta (float): Finite, positive transition threshold in target units.
+        hessian_floor (float): Finite, nonnegative floor on ordinary Huber
+            curvature BEFORE asymmetry weighting. The default supplies weighted
+            unit surrogate curvature. Use 0.0 for analytic curvature away from
+            the kinks, but zero-curvature tails can stall training.
+
+    At zero residual the second derivative is undefined unless tau=0.5; we use
+    the underprediction-side curvature. At abs(e)=delta we use the quadratic
+    side before applying the floor. The gradient is exact for every floor.
+    Inputs and residuals must be finite, matching, nonempty 1-D arrays.
+    Nonrepresentable derivatives raise ValueError rather than clipping.
+    Dataset sample weights are not applied automatically.
+    """
+    if not np.isscalar(tau) or not np.isfinite(tau) or not 0 < tau < 1:
+        raise ValueError("tau must be a finite scalar strictly between 0 and 1.")
+    tau = np.float64(tau)
+    base_loss = HuberLoss(delta=delta, hessian_floor=hessian_floor)
+
+    def asymmetric_huber_loss(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the exact weighted gradient and optionally floored curvature."""
+        grad, hess = base_loss(yhat, dtrain)
+        # Clipping to a positive delta preserves the residual's sign.
+        factor = 2 * np.where(grad <= 0, tau, 1 - tau)
+        with np.errstate(over="ignore", invalid="ignore"):
+            grad = factor * grad
+            hess = factor * hess
+        if not (np.all(np.isfinite(grad)) and np.all(np.isfinite(hess))):
+            raise ValueError("Asymmetric Huber derivatives overflow float64; scale targets or reduce delta and hessian_floor.")
+        return grad, hess
+
+    return asymmetric_huber_loss

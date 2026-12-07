@@ -11,6 +11,7 @@ from .regression_loss_functions import (
     PseudoHuberLoss,
     QuantileLoss,
     FairLoss,
+    AsymmetricHuberLoss,
 )
 
 __all__ = [
@@ -23,4 +24,5 @@ __all__ = [
     "PseudoHuberLoss",
     "QuantileLoss",
     "FairLoss",
+    "AsymmetricHuberLoss",
 ]

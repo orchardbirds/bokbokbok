@@ -11,6 +11,7 @@ from .regression_eval_metrics import (
     PseudoHuberMetric,
     QuantileMetric,
     FairMetric,
+    AsymmetricHuberMetric,
 )
 
 __all__ = [
@@ -23,4 +24,5 @@ __all__ = [
     "PseudoHuberMetric",
     "QuantileMetric",
     "FairMetric",
+    "AsymmetricHuberMetric",
 ]
