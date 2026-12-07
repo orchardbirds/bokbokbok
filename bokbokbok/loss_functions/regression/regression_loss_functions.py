@@ -337,3 +337,41 @@ def QuantileLoss(alpha: float = 0.5) -> Callable:
         return grad, np.ones_like(residual)
 
     return quantile_loss
+
+
+def FairLoss(c: float = 1.0) -> Callable:
+    """
+    Fair regression loss: c**2 * (abs(e) / c - log1p(abs(e) / c)),
+    where e = prediction - target.
+
+    The loss is symmetric, twice continuously differentiable, and approximately
+    half squared error near zero. Its gradient approaches +/-c in the tails.
+    Returns exact analytic derivatives, without a Hessian floor or surrogate.
+    Tail curvature can underflow to zero in float64. Small learning rates,
+    regularisation, target scaling, and max_delta_step can help stabilise training.
+
+    Args:
+        c (float): Finite, positive robustness scale in target units.
+
+    Inputs and residuals must be finite, matching, nonempty 1-D arrays.
+    Dataset sample weights are not applied automatically.
+    """
+    if not np.isscalar(c) or not np.isfinite(c) or c <= 0:
+        raise ValueError("c must be a finite, positive scalar.")
+    c = np.float64(c)
+
+    def fair_loss(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the exact Fair gradient and Hessian using bounded ratios."""
+        residual = _regression_residual(yhat, dtrain, "Fair")
+        absolute = np.abs(residual)
+        ratio = np.minimum(absolute, c) / np.maximum(absolute, c)
+        denominator = 1 + ratio
+        near = absolute <= c
+        grad = np.where(near, residual / denominator, np.sign(residual) * (c / denominator))
+        hess = np.where(near, 1 / denominator, ratio / denominator)**2
+        return grad, hess
+
+    return fair_loss
