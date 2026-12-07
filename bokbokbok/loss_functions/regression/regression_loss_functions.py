@@ -1,5 +1,5 @@
 import numpy as np
-from bokbokbok.utils.functions import _huber_residual, _squared_log_inputs
+from bokbokbok.utils.functions import _regression_residual, _squared_log_inputs
 
 from typing import Callable, TYPE_CHECKING
 
@@ -255,7 +255,7 @@ def HuberLoss(delta: float = 1.0, hessian_floor: float = 1.0) -> Callable:
         dtrain: "xgb.DMatrix",
     ) -> tuple[np.ndarray, np.ndarray]:
         """Return the exact Huber gradient and optionally floored curvature."""
-        residual = _huber_residual(yhat, dtrain)
+        residual = _regression_residual(yhat, dtrain, "Huber")
         grad = np.clip(residual, -delta, delta)
         hess = np.maximum((np.abs(residual) <= delta).astype(np.float64), hessian_floor)
         return grad, hess
@@ -289,7 +289,7 @@ def PseudoHuberLoss(delta: float = 1.0) -> Callable:
         dtrain: "xgb.DMatrix",
     ) -> tuple[np.ndarray, np.ndarray]:
         """Return exact Pseudo-Huber derivatives using ratios bounded by one."""
-        residual = _huber_residual(yhat, dtrain, "Pseudo-Huber")
+        residual = _regression_residual(yhat, dtrain, "Pseudo-Huber")
         absolute = np.abs(residual)
         ratio = np.minimum(absolute, delta) / np.maximum(absolute, delta)
         norm = np.hypot(1.0, ratio)
@@ -299,3 +299,41 @@ def PseudoHuberLoss(delta: float = 1.0) -> Callable:
         return grad, hess
 
     return pseudo_huber_loss
+
+
+def QuantileLoss(alpha: float = 0.5) -> Callable:
+    """
+    Quantile (pinball) regression loss for a single conditional quantile.
+
+    For r = target - prediction, the loss is alpha * r when r >= 0 and
+    (1 - alpha) * (-r) otherwise. Larger alpha penalises underprediction more
+    heavily. At alpha = 0.5 this is half the absolute error and targets a median.
+
+    Args:
+        alpha (float): Finite quantile level, strictly between 0 and 1.
+
+    Returns an exact subgradient and unit surrogate curvature, not the true
+    Hessian (which is zero away from zero residual and undefined at zero).
+    Selects subgradient zero at an exact prediction. Custom callbacks do not
+    perform the residual-quantile leaf updates used by native quantile objectives,
+    so convergence and fitted trees can differ. Scale targets, tune the learning
+    rate, and allow sufficient rounds.
+
+    Inputs and residuals must be finite, matching, nonempty 1-D arrays.
+    Train separate models for separate quantiles; crossings are possible.
+    Dataset sample weights are not applied automatically.
+    """
+    if not np.isscalar(alpha) or not np.isfinite(alpha) or not 0 < alpha < 1:
+        raise ValueError("alpha must be a finite scalar strictly between 0 and 1.")
+    alpha = np.float64(alpha)
+
+    def quantile_loss(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the pinball subgradient and unit surrogate curvature."""
+        residual = _regression_residual(yhat, dtrain, "Quantile")
+        grad = np.where(residual < 0, -alpha, np.where(residual > 0, 1 - alpha, 0.0))
+        return grad, np.ones_like(residual)
+
+    return quantile_loss

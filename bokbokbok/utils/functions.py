@@ -80,8 +80,8 @@ def _squared_log_inputs(yhat: Any, dtrain: Any) -> tuple[np.ndarray, np.ndarray]
     return np.maximum(prediction, -1 + 1e-6), y
 
 
-def _huber_residual(yhat: Any, dtrain: Any, name: str = "Huber") -> np.ndarray:
-    """Return finite float64 residuals for 1-D Huber-family inputs."""
+def _regression_residual(yhat: Any, dtrain: Any, name: str) -> np.ndarray:
+    """Return finite float64 residuals for matching, nonempty 1-D inputs."""
     prediction = np.asarray(yhat, dtype=np.float64)
     y = np.asarray(dtrain.get_label(), dtype=np.float64)
     if prediction.ndim != 1 or y.shape != prediction.shape or y.size == 0:
