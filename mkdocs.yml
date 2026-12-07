@@ -24,6 +24,7 @@ nav:
       - Use Huber Loss: tutorials/huber_loss.ipynb
       - Use Pseudo-Huber Loss: tutorials/pseudo_huber_loss.ipynb
       - Use Expectile Loss: tutorials/expectile_loss.ipynb
+      - Use Quantile (Pinball) Loss: tutorials/quantile_loss.ipynb
       - Use LINEX Loss: tutorials/linex_loss.ipynb
       - Use Root Mean Squared Percentage Error: tutorials/RMSPE.ipynb
       - Use Squared Log Error (RMSLE): tutorials/squared_log_error.ipynb
@@ -38,6 +39,7 @@ nav:
       - Huber Loss: derivations/huber.md
       - Pseudo-Huber Loss: derivations/pseudo_huber.md
       - Expectile Loss: derivations/expectile.md
+      - Quantile (Pinball) Loss: derivations/quantile.md
       - LINEX Loss: derivations/linex.md
       - Squared Log Error: derivations/squared_log_error.md
   - Reference:

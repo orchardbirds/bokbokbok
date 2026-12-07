@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.special import huber
-from bokbokbok.utils.functions import _huber_residual, _squared_log_inputs
+from bokbokbok.utils.functions import _regression_residual, _squared_log_inputs
 
 from typing import Callable, TYPE_CHECKING, Union
 
@@ -209,7 +209,7 @@ def HuberMetric(delta: float = 1.0, XGBoost: bool = False) -> Callable:
         dtrain: "xgb.DMatrix",
     ) -> Union[tuple[str, float], tuple[str, float, bool]]:
         """Return the arithmetic mean Huber loss, which should be minimised."""
-        residual = _huber_residual(yhat, dtrain)
+        residual = _regression_residual(yhat, dtrain, "Huber")
         with np.errstate(over="ignore", invalid="ignore"):
             elements = huber(delta, residual)
             score = float(np.sum(elements / elements.size))
@@ -248,7 +248,7 @@ def PseudoHuberMetric(delta: float = 1.0, XGBoost: bool = False) -> Callable:
         dtrain: "xgb.DMatrix",
     ) -> Union[tuple[str, float], tuple[str, float, bool]]:
         """Return the arithmetic mean Pseudo-Huber loss."""
-        residual = _huber_residual(yhat, dtrain, "Pseudo-Huber")
+        residual = _regression_residual(yhat, dtrain, "Pseudo-Huber")
         absolute = np.abs(residual)
         ratio = np.minimum(absolute, delta) / np.maximum(absolute, delta)
         norm = np.hypot(1.0, ratio)
@@ -267,3 +267,41 @@ def PseudoHuberMetric(delta: float = 1.0, XGBoost: bool = False) -> Callable:
         return name, score, False
 
     return pseudo_huber_metric
+
+
+def QuantileMetric(alpha: float = 0.5, XGBoost: bool = False) -> Callable:
+    """
+    Mean quantile (pinball) loss, to be used with QuantileLoss at the same alpha.
+
+    For r = target - prediction, the loss is alpha * r for r >= 0 and
+    (1 - alpha) * (-r) otherwise. At alpha = 0.5 this is half the mean absolute
+    error, not the full MAE. No square root or further normalisation is applied.
+
+    Args:
+        alpha (float): Finite quantile level, strictly between 0 and 1.
+        XGBoost (Bool): Set to True for XGBoost and use maximize=False when training.
+
+    Inputs and residuals must be finite, matching, nonempty 1-D arrays.
+    Dataset sample weights are not applied automatically.
+    """
+    if not np.isscalar(alpha) or not np.isfinite(alpha) or not 0 < alpha < 1:
+        raise ValueError("alpha must be a finite scalar strictly between 0 and 1.")
+    alpha = np.float64(alpha)
+
+    def quantile_metric(
+        yhat: np.ndarray,
+        dtrain: "xgb.DMatrix",
+    ) -> Union[tuple[str, float], tuple[str, float, bool]]:
+        """Return the arithmetic mean pinball loss, which should be minimised."""
+        residual = _regression_residual(yhat, dtrain, "Quantile")
+        elements = np.where(residual < 0, -alpha, 1 - alpha) * residual
+        with np.errstate(over="ignore", invalid="ignore"):
+            score = float(np.sum(elements / elements.size))
+        if not np.isfinite(score):
+            raise ValueError("Quantile loss overflows float64; scale predictions and labels.")
+        name = f"Quantile_alpha{alpha}"
+        if XGBoost:
+            return name, score
+        return name, score, False
+
+    return quantile_metric
